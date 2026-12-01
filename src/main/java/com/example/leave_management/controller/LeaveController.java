@@ -75,4 +75,11 @@ public class LeaveController {
     public LeaveResponse reject(@PathVariable Long id, @AuthenticationPrincipal Jwt jwt) {
         return service.decide(id, LeaveStatus.REJECTED, CurrentUser.from(jwt));
     }
+
+    @GetMapping("/all")
+    public List<LeaveResponse> all(@RequestParam(required = false) Integer year,
+            @RequestParam(required = false, defaultValue = "") String q,
+            @AuthenticationPrincipal Jwt jwt) {
+        return service.search(year, q, CurrentUser.from(jwt));
+    }
 }

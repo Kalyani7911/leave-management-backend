@@ -3,6 +3,8 @@ package com.example.leave_management.exception;
 import java.util.Map;
 import java.util.stream.Collectors;
 
+import org.springframework.web.multipart.MaxUploadSizeExceededException;
+
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.MethodArgumentNotValidException;
@@ -25,6 +27,11 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(ForbiddenException.class)
     public ResponseEntity<Map<String, Object>> forbidden(ForbiddenException ex) {
         return body(HttpStatus.FORBIDDEN, ex.getMessage());
+    }
+
+    @ExceptionHandler(MaxUploadSizeExceededException.class)
+    public ResponseEntity<Map<String, Object>> tooLarge(MaxUploadSizeExceededException ex) {
+        return body(HttpStatus.BAD_REQUEST, "The file is too large. The limit is 2 MB.");
     }
 
     @ExceptionHandler(BusinessRuleException.class)

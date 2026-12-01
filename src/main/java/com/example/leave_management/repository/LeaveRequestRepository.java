@@ -42,4 +42,18 @@ public interface LeaveRequestRepository extends JpaRepository<LeaveRequest, Long
         long usedDays(@Param("empId") Long empId,
                         @Param("typeId") Long typeId,
                         @Param("year") int year);
+
+        @Query("select l from LeaveRequest l where year(l.fromDate) = :year "
+                        + "and (:q = '' or lower(l.employee.name) like lower(concat('%', :q, '%')) "
+                        + "or lower(l.employee.employeeCode) like lower(concat('%', :q, '%'))) "
+                        + "order by l.fromDate desc")
+        List<LeaveRequest> searchAll(@Param("year") int year, @Param("q") String q);
+
+        @Query("select l from LeaveRequest l where year(l.fromDate) = :year "
+                        + "and l.employee.manager.id = :managerId "
+                        + "and (:q = '' or lower(l.employee.name) like lower(concat('%', :q, '%')) "
+                        + "or lower(l.employee.employeeCode) like lower(concat('%', :q, '%'))) "
+                        + "order by l.fromDate desc")
+        List<LeaveRequest> searchTeam(@Param("year") int year, @Param("managerId") Long managerId,
+                        @Param("q") String q);
 }

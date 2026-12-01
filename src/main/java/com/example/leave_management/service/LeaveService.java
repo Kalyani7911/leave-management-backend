@@ -1,6 +1,7 @@
 package com.example.leave_management.service;
 
 import java.time.LocalDate;
+import java.time.ZoneId;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
 
@@ -15,6 +16,7 @@ import com.example.leave_management.entity.Employee;
 import com.example.leave_management.entity.LeaveRequest;
 import com.example.leave_management.entity.LeaveStatus;
 import com.example.leave_management.entity.LeaveType;
+import com.example.leave_management.entity.Role;
 import com.example.leave_management.exception.BusinessRuleException;
 import com.example.leave_management.exception.ForbiddenException;
 import com.example.leave_management.exception.InsufficientLeaveBalanceException;
@@ -29,6 +31,10 @@ import lombok.RequiredArgsConstructor;
 @RequiredArgsConstructor
 @Transactional(readOnly = true)
 public class LeaveService {
+
+    private static final ZoneId ZONE = ZoneId.of("Asia/Kolkata");
+    private static final String HOLIDAY_TYPE = "Government Holiday";
+    private static final String MEDICAL_TYPE = "Medical Reason";
 
     private final LeaveRequestRepository leaveRepo;
     private final EmployeeRepository employeeRepo;
@@ -47,6 +53,15 @@ public class LeaveService {
                 .orElseThrow(() -> new ResourceNotFoundException("Employee not found"));
         LeaveType type = typeRepo.findById(dto.leaveTypeId())
                 .orElseThrow(() -> new ResourceNotFoundException("Leave type not found"));
+
+        LocalDate today = LocalDate.now(ZONE);
+        boolean holiday = HOLIDAY_TYPE.equalsIgnoreCase(type.getName());
+        if (!holiday && dto.fromDate().isAfter(today.plusMonths(1))) {
+            throw new BusinessRuleException("Leave can only be requested up to one month in advance");
+        }
+        if (MEDICAL_TYPE.equalsIgnoreCase(type.getName()) && dto.fromDate().getYear() < today.getYear()) {
+            throw new BusinessRuleException("Medical Reason leave cannot be requested for a previous year");
+        }
 
         boolean overlaps = leaveRepo.existsOverlap(employee.getId(), dto.fromDate(), dto.toDate(),
                 List.of(LeaveStatus.PENDING, LeaveStatus.APPROVED));
@@ -81,6 +96,19 @@ public class LeaveService {
         return requests.stream().map(this::toResponse).toList();
     }
 
+    // HR sees everyone, a manager sees only the people who report to them
+    public List<LeaveResponse> search(Integer year, String q, CurrentUser user) {
+        if (user.role() == Role.EMPLOYEE) {
+            throw new ForbiddenException("Only managers and HR can view team records");
+        }
+        int y = (year == null) ? LocalDate.now(ZONE).getYear() : year;
+        String text = (q == null) ? "" : q.trim();
+        List<LeaveRequest> found = user.isHr()
+                ? leaveRepo.searchAll(y, text)
+                : leaveRepo.searchTeam(y, user.id(), text);
+        return found.stream().map(this::toResponse).toList();
+    }
+
     public List<LeaveResponse> pendingForManager(Long managerId, CurrentUser user) {
         if (!managerId.equals(user.id()) && !user.isHr()) {
             throw new ForbiddenException("You can only see requests from your own team");
@@ -112,7 +140,7 @@ public class LeaveService {
 
     public List<BalanceResponse> balance(Long employeeId, CurrentUser user) {
         requireCanView(employeeId, user);
-        int year = LocalDate.now().getYear();
+        int year = LocalDate.now(ZONE).getYear();
         return typeRepo.findAll().stream()
                 .map(type -> {
                     long used = leaveRepo.usedDays(employeeId, type.getId(), year);
@@ -142,7 +170,8 @@ public class LeaveService {
 
     private LeaveResponse toResponse(LeaveRequest l) {
         long days = ChronoUnit.DAYS.between(l.getFromDate(), l.getToDate()) + 1;
-        return new LeaveResponse(l.getId(), l.getEmployee().getName(), l.getLeaveType().getName(),
-                l.getFromDate(), l.getToDate(), days, l.getReason(), l.getStatus());
+        return new LeaveResponse(l.getId(), l.getEmployee().getEmployeeCode(), l.getEmployee().getName(),
+                l.getLeaveType().getName(), l.getFromDate(), l.getToDate(), days, l.getReason(),
+                l.getStatus());
     }
 }
