@@ -1,0 +1,2 @@
+ALTER TABLE leave_requests ADD COLUMN decision_reason VARCHAR(300);
+ALTER TABLE leave_requests ADD COLUMN hr_only BOOLEAN NOT NULL DEFAULT FALSE;

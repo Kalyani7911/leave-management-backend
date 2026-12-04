@@ -40,6 +40,9 @@ public class LeaveRequest {
     private LocalDate toDate;
 
     private String reason;
+    private String decisionReason;
+
+    private boolean hrOnly;
 
     @Enumerated(EnumType.STRING)
     private LeaveStatus status = LeaveStatus.PENDING;

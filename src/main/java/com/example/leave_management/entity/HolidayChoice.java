@@ -25,6 +25,7 @@ public class HolidayChoice {
     private Long holidayId;
 
     private boolean availed;
+    private boolean submitted;
 
     private Long leaveRequestId;
 }

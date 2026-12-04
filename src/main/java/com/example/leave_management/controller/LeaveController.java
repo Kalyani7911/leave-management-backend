@@ -2,6 +2,8 @@ package com.example.leave_management.controller;
 
 import java.util.List;
 
+import com.example.leave_management.dto.DecisionDto;
+
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.jwt.Jwt;
@@ -67,13 +69,17 @@ public class LeaveController {
     }
 
     @PutMapping("/{id}/approve")
-    public LeaveResponse approve(@PathVariable Long id, @AuthenticationPrincipal Jwt jwt) {
-        return service.decide(id, LeaveStatus.APPROVED, CurrentUser.from(jwt));
+    public LeaveResponse approve(@PathVariable Long id,
+            @Valid @RequestBody DecisionDto dto,
+            @AuthenticationPrincipal Jwt jwt) {
+        return service.decide(id, LeaveStatus.APPROVED, dto.reason(), CurrentUser.from(jwt));
     }
 
     @PutMapping("/{id}/reject")
-    public LeaveResponse reject(@PathVariable Long id, @AuthenticationPrincipal Jwt jwt) {
-        return service.decide(id, LeaveStatus.REJECTED, CurrentUser.from(jwt));
+    public LeaveResponse reject(@PathVariable Long id,
+            @Valid @RequestBody DecisionDto dto,
+            @AuthenticationPrincipal Jwt jwt) {
+        return service.decide(id, LeaveStatus.REJECTED, dto.reason(), CurrentUser.from(jwt));
     }
 
     @GetMapping("/all")

@@ -35,6 +35,7 @@ public class LeaveService {
     private static final ZoneId ZONE = ZoneId.of("Asia/Kolkata");
     private static final String HOLIDAY_TYPE = "Government Holiday";
     private static final String MEDICAL_TYPE = "Medical Reason";
+    private static final long LONG_LEAVE_DAYS = 5;
 
     private final LeaveRequestRepository leaveRepo;
     private final EmployeeRepository employeeRepo;
@@ -68,10 +69,10 @@ public class LeaveService {
         if (overlaps) {
             throw new BusinessRuleException("You already have leave on these dates");
         }
-
+        long days = ChronoUnit.DAYS.between(dto.fromDate(), dto.toDate()) + 1;
         // a leave type without a quota (Loss of Pay) has no yearly limit
         if (type.getYearlyQuota() != null) {
-            long days = ChronoUnit.DAYS.between(dto.fromDate(), dto.toDate()) + 1;
+
             long used = leaveRepo.usedDays(employee.getId(), type.getId(), dto.fromDate().getYear());
             if (used + days > type.getYearlyQuota()) {
                 throw new InsufficientLeaveBalanceException("Only " + (type.getYearlyQuota() - used)
@@ -85,6 +86,7 @@ public class LeaveService {
         request.setFromDate(dto.fromDate());
         request.setToDate(dto.toDate());
         request.setReason(dto.reason().trim());
+        request.setHrOnly(days > LONG_LEAVE_DAYS);
         return toResponse(leaveRepo.save(request));
     }
 
@@ -113,19 +115,22 @@ public class LeaveService {
         if (!managerId.equals(user.id()) && !user.isHr()) {
             throw new ForbiddenException("You can only see requests from your own team");
         }
-        return leaveRepo.findByEmployeeManagerIdAndStatus(managerId, LeaveStatus.PENDING).stream()
+        return leaveRepo.findByEmployeeManagerIdAndStatusAndHrOnlyFalse(managerId, LeaveStatus.PENDING).stream()
                 .map(this::toResponse)
                 .toList();
     }
 
     @Transactional
-    public LeaveResponse decide(Long id, LeaveStatus newStatus, CurrentUser user) {
+    public LeaveResponse decide(Long id, LeaveStatus newStatus, String reason, CurrentUser user) {
         LeaveRequest request = leaveRepo.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Leave request not found"));
 
         Employee owner = request.getEmployee();
         if (owner.getId().equals(user.id())) {
             throw new ForbiddenException("You cannot approve or reject your own request");
+        }
+        if (request.isHrOnly() && !user.isHr()) {
+            throw new ForbiddenException("This long leave can only be decided by HR");
         }
         if (!isManagerOf(owner, user) && !user.isHr()) {
             throw new ForbiddenException("You can only decide requests from your own team");
@@ -135,6 +140,7 @@ public class LeaveService {
         }
 
         request.setStatus(newStatus);
+        request.setDecisionReason(reason.trim());
         return toResponse(request);
     }
 
@@ -172,6 +178,6 @@ public class LeaveService {
         long days = ChronoUnit.DAYS.between(l.getFromDate(), l.getToDate()) + 1;
         return new LeaveResponse(l.getId(), l.getEmployee().getEmployeeCode(), l.getEmployee().getName(),
                 l.getLeaveType().getName(), l.getFromDate(), l.getToDate(), days, l.getReason(),
-                l.getStatus());
+                l.getStatus(), l.getDecisionReason());
     }
 }

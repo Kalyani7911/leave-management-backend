@@ -39,4 +39,9 @@ public class HolidayController {
     public HolidayResponse notAvail(@PathVariable Long id, @AuthenticationPrincipal Jwt jwt) {
         return service.choose(id, false, CurrentUser.from(jwt));
     }
+
+    @PutMapping("/{id}/submit")
+    public HolidayResponse submit(@PathVariable Long id, @AuthenticationPrincipal Jwt jwt) {
+        return service.submit(id, CurrentUser.from(jwt));
+    }
 }

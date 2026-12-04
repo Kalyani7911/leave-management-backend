@@ -54,11 +54,11 @@ public class HolidayService {
                 .toList();
     }
 
+    // Avail / Not avail only records a choice. It can be changed until it is
+    // submitted.
     @Transactional
     public HolidayResponse choose(Long holidayId, boolean avail, CurrentUser user) {
-        GovernmentHoliday holiday = holidayRepo.findById(holidayId)
-                .orElseThrow(() -> new ResourceNotFoundException("Holiday not found"));
-
+        GovernmentHoliday holiday = findHoliday(holidayId);
         HolidayChoice choice = choiceRepo.findByEmployeeIdAndHolidayId(user.id(), holidayId)
                 .orElseGet(() -> {
                     HolidayChoice created = new HolidayChoice();
@@ -66,50 +66,63 @@ public class HolidayService {
                     created.setHolidayId(holidayId);
                     return created;
                 });
+        if (choice.isSubmitted()) {
+            throw new BusinessRuleException("This holiday is already submitted and cannot be changed");
+        }
+        choice.setAvailed(avail);
+        return toResponse(holiday, choiceRepo.save(choice));
+    }
 
-        if (avail) {
-            boolean alreadyAvailed = choice.isAvailed() && choice.getLeaveRequestId() != null;
-            if (!alreadyAvailed) {
-                Employee employee = employeeRepo.findById(user.id())
-                        .orElseThrow(() -> new ResourceNotFoundException("Employee not found"));
-                LeaveType type = typeRepo.findByNameIgnoreCase(HOLIDAY_TYPE)
-                        .orElseThrow(() -> new ResourceNotFoundException("Leave type not found"));
-                LocalDate date = holiday.getHolidayDate();
-
-                if (leaveRepo.existsOverlap(employee.getId(), date, date,
-                        List.of(LeaveStatus.PENDING, LeaveStatus.APPROVED))) {
-                    throw new BusinessRuleException("You already have leave on " + date);
-                }
-                long used = leaveRepo.usedDays(employee.getId(), type.getId(), date.getYear());
-                if (type.getYearlyQuota() != null && used + 1 > type.getYearlyQuota()) {
-                    throw new InsufficientLeaveBalanceException(
-                            "All " + type.getYearlyQuota() + " government holiday days are already used");
-                }
-
-                LeaveRequest leave = new LeaveRequest();
-                leave.setEmployee(employee);
-                leave.setLeaveType(type);
-                leave.setFromDate(date);
-                leave.setToDate(date);
-                leave.setReason(holiday.getName());
-                leave.setStatus(LeaveStatus.APPROVED);
-                choice.setLeaveRequestId(leaveRepo.save(leave).getId());
-            }
-            choice.setAvailed(true);
-        } else {
-            if (choice.getLeaveRequestId() != null) {
-                Long leaveId = choice.getLeaveRequestId();
-                choice.setLeaveRequestId(null);
-                leaveRepo.deleteById(leaveId);
-            }
-            choice.setAvailed(false);
+    // Submit locks the choice. A submitted Avail becomes an approved Government
+    // Holiday leave.
+    @Transactional
+    public HolidayResponse submit(Long holidayId, CurrentUser user) {
+        GovernmentHoliday holiday = findHoliday(holidayId);
+        HolidayChoice choice = choiceRepo.findByEmployeeIdAndHolidayId(user.id(), holidayId)
+                .orElseThrow(() -> new BusinessRuleException("Choose Avail or Not avail before submitting"));
+        if (choice.isSubmitted()) {
+            throw new BusinessRuleException("This holiday is already submitted");
         }
 
+        if (choice.isAvailed()) {
+            Employee employee = employeeRepo.findById(user.id())
+                    .orElseThrow(() -> new ResourceNotFoundException("Employee not found"));
+            LeaveType type = typeRepo.findByNameIgnoreCase(HOLIDAY_TYPE)
+                    .orElseThrow(() -> new ResourceNotFoundException("Leave type not found"));
+            LocalDate date = holiday.getHolidayDate();
+
+            if (leaveRepo.existsOverlap(employee.getId(), date, date,
+                    List.of(LeaveStatus.PENDING, LeaveStatus.APPROVED))) {
+                throw new BusinessRuleException("You already have leave on " + date);
+            }
+            long used = leaveRepo.usedDays(employee.getId(), type.getId(), date.getYear());
+            if (type.getYearlyQuota() != null && used + 1 > type.getYearlyQuota()) {
+                throw new InsufficientLeaveBalanceException(
+                        "All " + type.getYearlyQuota() + " government holiday days are already used");
+            }
+
+            LeaveRequest leave = new LeaveRequest();
+            leave.setEmployee(employee);
+            leave.setLeaveType(type);
+            leave.setFromDate(date);
+            leave.setToDate(date);
+            leave.setReason(holiday.getName());
+            leave.setStatus(LeaveStatus.APPROVED);
+            choice.setLeaveRequestId(leaveRepo.save(leave).getId());
+        }
+
+        choice.setSubmitted(true);
         return toResponse(holiday, choiceRepo.save(choice));
+    }
+
+    private GovernmentHoliday findHoliday(Long id) {
+        return holidayRepo.findById(id)
+                .orElseThrow(() -> new ResourceNotFoundException("Holiday not found"));
     }
 
     private HolidayResponse toResponse(GovernmentHoliday h, HolidayChoice c) {
         String choice = (c == null) ? null : (c.isAvailed() ? "AVAIL" : "NOT_AVAIL");
-        return new HolidayResponse(h.getId(), h.getName(), h.getHolidayDate(), choice);
+        boolean submitted = c != null && c.isSubmitted();
+        return new HolidayResponse(h.getId(), h.getName(), h.getHolidayDate(), choice, submitted);
     }
 }
