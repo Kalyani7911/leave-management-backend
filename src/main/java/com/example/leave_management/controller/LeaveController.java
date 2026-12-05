@@ -88,4 +88,9 @@ public class LeaveController {
             @AuthenticationPrincipal Jwt jwt) {
         return service.search(year, q, CurrentUser.from(jwt));
     }
+
+    @GetMapping("/pending/hr")
+    public List<LeaveResponse> pendingForHr(@AuthenticationPrincipal Jwt jwt) {
+        return service.pendingForHr(CurrentUser.from(jwt));
+    }
 }

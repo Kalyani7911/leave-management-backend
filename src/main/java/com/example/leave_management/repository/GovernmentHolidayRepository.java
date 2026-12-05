@@ -10,4 +10,6 @@ import com.example.leave_management.entity.GovernmentHoliday;
 public interface GovernmentHolidayRepository extends JpaRepository<GovernmentHoliday, Long> {
 
     List<GovernmentHoliday> findByHolidayDateBetweenOrderByHolidayDate(LocalDate from, LocalDate to);
+
+    boolean existsByHolidayDate(LocalDate holidayDate);
 }

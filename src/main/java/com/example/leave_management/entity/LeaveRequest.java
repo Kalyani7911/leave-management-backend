@@ -43,6 +43,9 @@ public class LeaveRequest {
     private String decisionReason;
 
     private boolean hrOnly;
+    private boolean managerApproved;
+
+    private String managerReason;
 
     @Enumerated(EnumType.STRING)
     private LeaveStatus status = LeaveStatus.PENDING;

@@ -1,5 +1,7 @@
 package com.example.leave_management.entity;
 
+import java.time.LocalDate;
+
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
@@ -29,6 +31,11 @@ public class Employee {
 
     private String email;
     private String employeeCode;
+
+    private boolean active = true;
+
+    private LocalDate lastWorkingDate;
+
     private String passwordHash;
 
     @Enumerated(EnumType.STRING)

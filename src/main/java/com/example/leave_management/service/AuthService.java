@@ -36,6 +36,7 @@ public class AuthService {
         public LoginResponse login(LoginRequest request) {
                 Employee employee = employeeRepo
                                 .findByEmployeeCode(request.employeeCode().trim().toUpperCase())
+                                .filter(Employee::isActive)
                                 .orElseThrow(() -> new UnauthorizedException("Invalid employee ID or password"));
 
                 if (!passwordEncoder.matches(request.password(), employee.getPasswordHash())) {

@@ -25,9 +25,10 @@ public class LookupController {
 
     @GetMapping("/employees")
     public List<EmployeeResponse> employees() {
-        return employeeRepo.findAll().stream()
-                .map(e -> new EmployeeResponse(e.getId(), e.getName(), e.getEmail(),
-                        e.getRole(), e.getDepartment().getName()))
+        return employeeRepo.findByActiveTrue().stream()
+                .map(e -> new EmployeeResponse(e.getId(), e.getEmployeeCode(), e.getName(),
+                        e.getEmail(), e.getRole(), e.getDepartment().getName(),
+                        e.getManager() == null ? null : e.getManager().getName()))
                 .toList();
     }
 

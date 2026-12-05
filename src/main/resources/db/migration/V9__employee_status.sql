@@ -1,0 +1,2 @@
+ALTER TABLE employees ADD COLUMN active BOOLEAN NOT NULL DEFAULT TRUE;
+ALTER TABLE employees ADD COLUMN last_working_date DATE;

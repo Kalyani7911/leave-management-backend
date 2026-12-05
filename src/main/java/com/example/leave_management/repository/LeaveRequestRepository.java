@@ -23,7 +23,11 @@ public interface LeaveRequestRepository extends JpaRepository<LeaveRequest, Long
         // requests with a given status for everyone who reports to this manager
         List<LeaveRequest> findByEmployeeManagerIdAndStatus(Long managerId, LeaveStatus status);
 
-        List<LeaveRequest> findByEmployeeManagerIdAndStatusAndHrOnlyFalse(Long managerId, LeaveStatus status);
+        List<LeaveRequest> findByEmployeeManagerIdAndStatusAndManagerApprovedFalse(Long managerId, LeaveStatus status);
+
+        @Query("select l from LeaveRequest l where l.status = :status "
+                        + "and (l.hrOnly = false or l.managerApproved = true) order by l.fromDate")
+        List<LeaveRequest> findPendingForHr(@Param("status") LeaveStatus status);
 
         // true if the employee already has leave that overlaps these dates
         @Query("select count(l) > 0 from LeaveRequest l "
