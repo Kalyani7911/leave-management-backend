@@ -3,6 +3,8 @@ package com.example.leave_management.repository;
 import java.time.LocalDate;
 import java.util.List;
 
+import com.example.leave_management.entity.Role;
+
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
@@ -26,8 +28,14 @@ public interface LeaveRequestRepository extends JpaRepository<LeaveRequest, Long
         List<LeaveRequest> findByEmployeeManagerIdAndStatusAndManagerApprovedFalse(Long managerId, LeaveStatus status);
 
         @Query("select l from LeaveRequest l where l.status = :status "
+                        + "and l.employee.role <> com.example.leave_management.entity.Role.HR "
                         + "and (l.hrOnly = false or l.managerApproved = true) order by l.fromDate")
         List<LeaveRequest> findPendingForHr(@Param("status") LeaveStatus status);
+
+        @Query("select l from LeaveRequest l where l.status = :status "
+                        + "and l.employee.role = :role order by l.fromDate")
+        List<LeaveRequest> findPendingByEmployeeRole(@Param("status") LeaveStatus status,
+                        @Param("role") Role role);
 
         // true if the employee already has leave that overlaps these dates
         @Query("select count(l) > 0 from LeaveRequest l "

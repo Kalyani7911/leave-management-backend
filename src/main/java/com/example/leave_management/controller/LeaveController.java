@@ -93,4 +93,9 @@ public class LeaveController {
     public List<LeaveResponse> pendingForHr(@AuthenticationPrincipal Jwt jwt) {
         return service.pendingForHr(CurrentUser.from(jwt));
     }
+
+    @GetMapping("/pending/admin")
+    public List<LeaveResponse> pendingForAdmin(@AuthenticationPrincipal Jwt jwt) {
+        return service.pendingForAdmin(CurrentUser.from(jwt));
+    }
 }

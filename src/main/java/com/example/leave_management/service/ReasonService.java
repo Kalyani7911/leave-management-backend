@@ -22,7 +22,8 @@ import lombok.RequiredArgsConstructor;
 @Transactional(readOnly = true)
 public class ReasonService {
 
-    private static final Set<String> KINDS = Set.of("APPROVE", "REJECT", "HR_APPROVE", "HR_REJECT", "REQUEST");
+    private static final Set<String> KINDS = Set.of("APPROVE", "REJECT", "HR_APPROVE", "HR_REJECT", "REQUEST", "REMARK",
+            "OFFBOARD");
 
     private final ReasonOptionRepository repo;
     private final LeaveTypeRepository typeRepo;

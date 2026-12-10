@@ -1,5 +1,11 @@
 package com.example.leave_management.entity;
 
+import java.util.HashSet;
+import java.util.Set;
+
+import jakarta.persistence.JoinTable;
+import jakarta.persistence.ManyToMany;
+
 import java.time.LocalDate;
 
 import jakarta.persistence.Entity;
@@ -35,6 +41,18 @@ public class Employee {
     private boolean active = true;
 
     private LocalDate lastWorkingDate;
+    private String offboardReason;
+
+    private boolean remarksSubmitted;
+
+    @Enumerated(EnumType.STRING)
+    private EmployeeType employeeType = EmployeeType.PERMANENT;
+
+    private LocalDate joiningDate = LocalDate.now();
+
+    @ManyToMany
+    @JoinTable(name = "employee_remarks", joinColumns = @JoinColumn(name = "employee_id"), inverseJoinColumns = @JoinColumn(name = "option_id"))
+    private Set<ReasonOption> remarks = new HashSet<>();
 
     private String passwordHash;
 

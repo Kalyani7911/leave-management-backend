@@ -5,12 +5,13 @@ import java.util.List;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.example.leave_management.dto.EmployeeResponse;
 import com.example.leave_management.dto.LeaveTypeResponse;
-import com.example.leave_management.repository.EmployeeRepository;
 import com.example.leave_management.repository.LeaveTypeRepository;
+import com.example.leave_management.service.EmployeeService;
 
 import lombok.RequiredArgsConstructor;
 
@@ -20,16 +21,12 @@ import lombok.RequiredArgsConstructor;
 @Transactional(readOnly = true)
 public class LookupController {
 
-    private final EmployeeRepository employeeRepo;
+    private final EmployeeService employeeService;
     private final LeaveTypeRepository typeRepo;
 
     @GetMapping("/employees")
-    public List<EmployeeResponse> employees() {
-        return employeeRepo.findByActiveTrue().stream()
-                .map(e -> new EmployeeResponse(e.getId(), e.getEmployeeCode(), e.getName(),
-                        e.getEmail(), e.getRole(), e.getDepartment().getName(),
-                        e.getManager() == null ? null : e.getManager().getName()))
-                .toList();
+    public List<EmployeeResponse> employees(@RequestParam(defaultValue = "active") String status) {
+        return employeeService.list(status);
     }
 
     @GetMapping("/leave-types")

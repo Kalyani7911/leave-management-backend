@@ -12,7 +12,8 @@ public record CurrentUser(Long id, Role role) {
                 Role.valueOf(jwt.getClaimAsString("role")));
     }
 
+    // the Admin can do everything HR can
     public boolean isHr() {
-        return role == Role.HR;
+        return role == Role.HR || role == Role.ADMIN;
     }
 }

@@ -18,9 +18,12 @@ import com.example.leave_management.dto.EmployeeImportResult;
 import com.example.leave_management.dto.ImportResult;
 import com.example.leave_management.entity.Department;
 import com.example.leave_management.entity.Employee;
+import com.example.leave_management.entity.EmployeeType;
+import com.example.leave_management.entity.ReasonOption;
 import com.example.leave_management.entity.Role;
 import com.example.leave_management.repository.DepartmentRepository;
 import com.example.leave_management.repository.EmployeeRepository;
+import com.example.leave_management.repository.ReasonOptionRepository;
 
 import lombok.RequiredArgsConstructor;
 
@@ -39,12 +42,14 @@ public class EmployeeImportService {
     private final EmployeeRepository employeeRepo;
     private final DepartmentRepository departmentRepo;
     private final PasswordEncoder passwordEncoder;
+    private final ReasonOptionRepository reasonRepo;
 
-    private record PendingOffboard(int row, Employee employee, LocalDate date) {
+    private record PendingOffboard(int row, Employee employee, LocalDate date, String reason) {
     }
 
     // columns: name, email, department, role, manager_employee_id,
-    // temporary_password
+    // temporary_password,
+    // employee_type (optional), onboarding_date (optional)
     public EmployeeImportResult onboard(List<String[]> rows) {
         if (rows.size() > MAX_ROWS + 1) {
             return failure("The file has more than " + MAX_ROWS + " rows. Please split it into smaller files.");
@@ -79,7 +84,7 @@ public class EmployeeImportService {
         return new EmployeeImportResult(created.size(), created, List.of());
     }
 
-    // columns: employee_id, last_working_date
+    // columns: employee_id, last_working_date, reason
     public EmployeeImportResult offboard(List<String[]> rows, CurrentUser user) {
         if (rows.size() > MAX_ROWS + 1) {
             return failure("The file has more than " + MAX_ROWS + " rows. Please split it into smaller files.");
@@ -95,8 +100,9 @@ public class EmployeeImportService {
                 continue;
             }
             try {
-                if (cells.length < 2) {
-                    throw new IllegalArgumentException("Expected 2 columns: employee_id, last_working_date");
+                if (cells.length < 3) {
+                    throw new IllegalArgumentException(
+                            "Expected 3 columns: employee_id, last_working_date, reason");
                 }
                 String code = cells[0].trim().toUpperCase();
                 Employee employee = employeeRepo.findByEmployeeCode(code)
@@ -111,7 +117,12 @@ public class EmployeeImportService {
                 if (!codes.add(code)) {
                     throw new IllegalArgumentException(code + " appears more than once in this file");
                 }
-                pending.add(new PendingOffboard(i + 1, employee, parseDate(cells[1])));
+                String reasonText = cells[2].trim();
+                ReasonOption reason = reasonRepo
+                        .findFirstByKindAndLabelIgnoreCaseAndArchivedFalse("OFFBOARD", reasonText)
+                        .orElseThrow(() -> new IllegalArgumentException("Unknown offboarding reason '"
+                                + reasonText + "'. Use one from Dropdown list details"));
+                pending.add(new PendingOffboard(i + 1, employee, parseDate(cells[1]), reason.getLabel()));
             } catch (IllegalArgumentException ex) {
                 errors.add(new ImportResult.RowError(i + 1, ex.getMessage()));
             }
@@ -142,6 +153,7 @@ public class EmployeeImportService {
         for (PendingOffboard p : pending) {
             p.employee().setActive(false);
             p.employee().setLastWorkingDate(p.date());
+            p.employee().setOffboardReason(p.reason());
             employeeRepo.save(p.employee());
             done.add(new EmployeeImportResult.Created(p.employee().getEmployeeCode(), p.employee().getName()));
         }
@@ -173,7 +185,10 @@ public class EmployeeImportService {
         try {
             role = Role.valueOf(cells[3].trim().toUpperCase());
         } catch (IllegalArgumentException ex) {
-            throw new IllegalArgumentException("Role must be EMPLOYEE, MANAGER or HR");
+            throw new IllegalArgumentException("Role must be EMPLOYEE or MANAGER");
+        }
+        if (role == Role.ADMIN || role == Role.HR) {
+            throw new IllegalArgumentException("HR and Admin users can only be created by the Admin");
         }
 
         Employee manager = null;
@@ -197,6 +212,18 @@ public class EmployeeImportService {
         employee.setEmployeeCode(String.format("EMP%03d", number));
         employee.setPasswordHash(passwordEncoder.encode(password));
         employee.setActive(true);
+
+        String typeText = cells.length > 6 ? cells[6].trim() : "";
+        if (!typeText.isEmpty()) {
+            try {
+                employee.setEmployeeType(EmployeeType.valueOf(typeText.toUpperCase()));
+            } catch (IllegalArgumentException ex) {
+                throw new IllegalArgumentException(
+                        "employee_type must be PERMANENT, CONTRACT, INTERN or CONSULTANT");
+            }
+        }
+        String dateText = cells.length > 7 ? cells[7].trim() : "";
+        employee.setJoiningDate(dateText.isEmpty() ? LocalDate.now() : parseDate(dateText));
         return employee;
     }
 

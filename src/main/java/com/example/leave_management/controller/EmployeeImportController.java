@@ -35,7 +35,7 @@ public class EmployeeImportController {
     @PostMapping("/offboard")
     public EmployeeImportResult offboard(@RequestParam("file") MultipartFile file,
             @AuthenticationPrincipal Jwt jwt) {
-        return service.offboard(readRows(file, 2), CurrentUser.from(jwt));
+        return service.offboard(readRows(file, 3), CurrentUser.from(jwt));
     }
 
     private List<String[]> readRows(MultipartFile file, int columns) {

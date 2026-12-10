@@ -1,5 +1,11 @@
 package com.example.leave_management.config;
 
+import java.util.List;
+
+import org.springframework.web.cors.CorsConfiguration;
+import org.springframework.web.cors.CorsConfigurationSource;
+import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
+
 import java.nio.charset.StandardCharsets;
 
 import javax.crypto.SecretKey;
@@ -37,6 +43,18 @@ public class SecurityConfig {
     }
 
     @Bean
+    public CorsConfigurationSource corsConfigurationSource(
+            @Value("${app.cors.allowed-origins}") String[] origins) {
+        CorsConfiguration config = new CorsConfiguration();
+        config.setAllowedOrigins(List.of(origins));
+        config.setAllowedMethods(List.of("GET", "POST", "PUT", "DELETE", "OPTIONS"));
+        config.setAllowedHeaders(List.of("*"));
+        UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();
+        source.registerCorsConfiguration("/api/**", config);
+        return source;
+    }
+
+    @Bean
     public PasswordEncoder passwordEncoder() {
         return new BCryptPasswordEncoder();
     }
@@ -68,15 +86,20 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
                         .requestMatchers("/api/auth/login").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/health").permitAll()
-                        .requestMatchers(HttpMethod.POST, "/api/leaves/import").hasRole("HR")
-                        .requestMatchers(HttpMethod.POST, "/api/employees/import/**").hasRole("HR")
-                        .requestMatchers(HttpMethod.POST, "/api/holidays/import").hasRole("HR")
-                        .requestMatchers(HttpMethod.GET, "/api/reasons/all").hasRole("HR")
-                        .requestMatchers(HttpMethod.POST, "/api/reasons").hasRole("HR")
+                        .requestMatchers(HttpMethod.POST, "/api/leaves/import").hasAnyRole("HR", "ADMIN")
+                        .requestMatchers(HttpMethod.POST, "/api/employees/import/**").hasAnyRole("HR", "ADMIN")
+                        .requestMatchers(HttpMethod.POST, "/api/holidays/import").hasAnyRole("HR", "ADMIN")
+                        .requestMatchers(HttpMethod.GET, "/api/reasons/all").hasAnyRole("HR", "ADMIN")
+                        .requestMatchers(HttpMethod.POST, "/api/reasons").hasAnyRole("HR", "ADMIN")
                         .requestMatchers(HttpMethod.PUT, "/api/reasons/*/archive", "/api/reasons/*/restore")
-                        .hasRole("HR")
+                        .hasAnyRole("HR", "ADMIN")
+                        .requestMatchers(HttpMethod.PUT, "/api/employees/*/remarks").hasAnyRole("HR", "ADMIN")
+
+                        .requestMatchers("/api/admin/**").hasRole("ADMIN")
+                        .requestMatchers(HttpMethod.GET, "/api/leaves/pending/admin").hasRole("ADMIN")
+
                         .requestMatchers(HttpMethod.PUT, "/api/leaves/*/approve", "/api/leaves/*/reject")
-                        .hasAnyRole("MANAGER", "HR")
+                        .hasAnyRole("MANAGER", "HR", "ADMIN")
                         .anyRequest().authenticated())
                 .oauth2ResourceServer(oauth -> oauth.jwt(jwt -> jwt.jwtAuthenticationConverter(converter)));
 

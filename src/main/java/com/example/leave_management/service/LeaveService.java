@@ -118,6 +118,10 @@ public class LeaveService {
         request.setReason(reason);
         request.setHrOnly(hrOnly);
         request.setManagerApproved(hrOnly && employee.getManager() == null);
+        if (employee.getRole() == Role.ADMIN) {
+            request.setStatus(LeaveStatus.APPROVED); // nobody is above the Admin
+            request.setDecisionReason("Auto-approved (Admin)");
+        }
         return request;
     }
 
@@ -161,6 +165,15 @@ public class LeaveService {
                 .toList();
     }
 
+    public List<LeaveResponse> pendingForAdmin(CurrentUser user) {
+        if (user.role() != Role.ADMIN) {
+            throw new ForbiddenException("Only the Admin can view this list");
+        }
+        return leaveRepo.findPendingByEmployeeRole(LeaveStatus.PENDING, Role.HR).stream()
+                .map(this::toResponse)
+                .toList();
+    }
+
     @Transactional
     public LeaveResponse decide(Long id, LeaveStatus newStatus, String reason, CurrentUser user) {
         LeaveRequest request = leaveRepo.findById(id)
@@ -169,6 +182,9 @@ public class LeaveService {
         Employee owner = request.getEmployee();
         if (owner.getId().equals(user.id())) {
             throw new ForbiddenException("You cannot approve or reject your own request");
+        }
+        if (owner.getRole() == Role.HR && user.role() != Role.ADMIN) {
+            throw new ForbiddenException("Leave of HR users is decided by the Admin");
         }
         boolean isManager = isManagerOf(owner, user);
         if (!isManager && !user.isHr()) {
