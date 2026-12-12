@@ -8,12 +8,19 @@ import java.util.Set;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.example.leave_management.dto.CurrentUser;
 import com.example.leave_management.dto.EmployeeResponse;
+import com.example.leave_management.dto.OffboardRequest;
 import com.example.leave_management.entity.Employee;
+import com.example.leave_management.entity.LeaveRequest;
+import com.example.leave_management.entity.LeaveStatus;
 import com.example.leave_management.entity.ReasonOption;
+import com.example.leave_management.entity.Role;
 import com.example.leave_management.exception.BusinessRuleException;
+import com.example.leave_management.exception.ForbiddenException;
 import com.example.leave_management.exception.ResourceNotFoundException;
 import com.example.leave_management.repository.EmployeeRepository;
+import com.example.leave_management.repository.LeaveRequestRepository;
 import com.example.leave_management.repository.ReasonOptionRepository;
 
 import lombok.RequiredArgsConstructor;
@@ -25,6 +32,7 @@ public class EmployeeService {
 
     private final EmployeeRepository employeeRepo;
     private final ReasonOptionRepository reasonRepo;
+    private final LeaveRequestRepository leaveRepo;
 
     // status: active (default), offboarded or all
     public List<EmployeeResponse> list(String status) {
@@ -43,10 +51,10 @@ public class EmployeeService {
     public EmployeeResponse setRemarks(Long id, List<Long> optionIds) {
         Employee employee = employeeRepo.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Employee not found"));
-
         if (employee.isRemarksSubmitted()) {
             throw new BusinessRuleException("Remarks are already submitted and cannot be changed");
         }
+
         Set<ReasonOption> chosen = new HashSet<>();
         for (Long optionId : optionIds) {
             ReasonOption option = reasonRepo.findById(optionId)
@@ -63,6 +71,51 @@ public class EmployeeService {
         employee.getRemarks().clear();
         employee.getRemarks().addAll(chosen);
         employee.setRemarksSubmitted(true);
+        return toResponse(employee);
+    }
+
+    @Transactional
+    public EmployeeResponse offboard(Long id, OffboardRequest request, CurrentUser user) {
+        Employee employee = employeeRepo.findById(id)
+                .orElseThrow(() -> new ResourceNotFoundException("Employee not found"));
+
+        if (!employee.isActive()) {
+            throw new BusinessRuleException(employee.getEmployeeCode() + " is already offboarded");
+        }
+        if (employee.getId().equals(user.id())) {
+            throw new BusinessRuleException("You cannot offboard yourself");
+        }
+        if (employee.getRole() == Role.ADMIN) {
+            throw new ForbiddenException("The Admin cannot be offboarded");
+        }
+        if (employee.getRole() == Role.HR && user.role() != Role.ADMIN) {
+            throw new ForbiddenException("Only the Admin can offboard an HR user");
+        }
+        if (request.lastWorkingDate().isBefore(employee.getJoiningDate())) {
+            throw new BusinessRuleException("The last working day cannot be before the onboarding date");
+        }
+
+        List<String> team = employeeRepo.findByManagerIdAndActiveTrue(id).stream()
+                .map(Employee::getName)
+                .toList();
+        if (!team.isEmpty()) {
+            throw new BusinessRuleException(employee.getName() + " still has active team members ("
+                    + String.join(", ", team) + "). Reassign them first.");
+        }
+
+        ReasonOption reason = reasonRepo
+                .findFirstByKindAndLabelIgnoreCaseAndArchivedFalse("OFFBOARD", request.reason().trim())
+                .orElseThrow(() -> new BusinessRuleException("Unknown offboarding reason"));
+
+        employee.setActive(false);
+        employee.setLastWorkingDate(request.lastWorkingDate());
+        employee.setOffboardReason(reason.getLabel());
+
+        // requests that were still waiting cannot be decided any more
+        for (LeaveRequest leave : leaveRepo.findByEmployeeIdAndStatus(id, LeaveStatus.PENDING)) {
+            leave.setStatus(LeaveStatus.CANCELLED);
+            leave.setDecisionReason("Cancelled: employee offboarded");
+        }
         return toResponse(employee);
     }
 

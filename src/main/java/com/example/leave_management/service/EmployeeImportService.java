@@ -111,6 +111,9 @@ public class EmployeeImportService {
                 if (!employee.isActive()) {
                     throw new IllegalArgumentException(code + " is already offboarded");
                 }
+                                if (employee.getRole() == Role.HR && user.role() != Role.ADMIN) {
+                    throw new IllegalArgumentException("Only the Admin can offboard an HR user");
+                }
                 if (employee.getId().equals(user.id())) {
                     throw new IllegalArgumentException("You cannot offboard yourself");
                 }
@@ -224,6 +227,22 @@ public class EmployeeImportService {
         }
         String dateText = cells.length > 7 ? cells[7].trim() : "";
         employee.setJoiningDate(dateText.isEmpty() ? LocalDate.now() : parseDate(dateText));
+
+        String remarkText = cells.length > 8 ? cells[8].trim() : "";
+        if (!remarkText.isEmpty()) {
+            for (String part : remarkText.split(";")) {
+                String label = part.trim();
+                if (label.isEmpty()) {
+                    continue;
+                }
+                ReasonOption option = reasonRepo
+                        .findFirstByKindAndLabelIgnoreCaseAndArchivedFalse("REMARK", label)
+                        .orElseThrow(() -> new IllegalArgumentException(
+                                "Unknown remark '" + label + "'. Use one from Dropdown list details"));
+                employee.getRemarks().add(option);
+            }
+        }
+        employee.setRemarksSubmitted(true);
         return employee;
     }
 

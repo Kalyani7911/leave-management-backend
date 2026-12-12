@@ -29,7 +29,7 @@ public class EmployeeImportController {
 
     @PostMapping("/onboard")
     public EmployeeImportResult onboard(@RequestParam("file") MultipartFile file) {
-        return service.onboard(readRows(file, 6));
+        return service.onboard(readRows(file, 9));
     }
 
     @PostMapping("/offboard")

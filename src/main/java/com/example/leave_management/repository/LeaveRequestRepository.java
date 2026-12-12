@@ -17,6 +17,8 @@ public interface LeaveRequestRepository extends JpaRepository<LeaveRequest, Long
         // all leave requests of one employee, newest first
         List<LeaveRequest> findByEmployeeIdOrderByFromDateDesc(Long employeeId);
 
+        List<LeaveRequest> findByEmployeeIdAndStatus(Long employeeId, LeaveStatus status);
+
         @Query("select l from LeaveRequest l where l.employee.id = :empId "
                         + "and year(l.fromDate) = :year order by l.fromDate desc")
         List<LeaveRequest> findByEmployeeAndYear(@Param("empId") Long empId,

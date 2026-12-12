@@ -94,6 +94,7 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.PUT, "/api/reasons/*/archive", "/api/reasons/*/restore")
                         .hasAnyRole("HR", "ADMIN")
                         .requestMatchers(HttpMethod.PUT, "/api/employees/*/remarks").hasAnyRole("HR", "ADMIN")
+                        .requestMatchers(HttpMethod.POST, "/api/employees/*/offboard").hasAnyRole("HR", "ADMIN")
 
                         .requestMatchers("/api/admin/**").hasRole("ADMIN")
                         .requestMatchers(HttpMethod.GET, "/api/leaves/pending/admin").hasRole("ADMIN")
